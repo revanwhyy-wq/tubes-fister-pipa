@@ -1,0 +1,192 @@
+{
+  "folders": [
+    {
+      "name": "1. Python Simulasi",
+      "path": "two_phase_python"
+    },
+    {
+      "name": "2. Gnuplot Simulasi & Grafik",
+      "path": "two_phase_gnuplot"
+    },
+    {
+      "name": "3. LaTeX Paper",
+      "path": "two_phase_latex"
+    },
+    {
+      "name": "4. Root Repo (README)",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "C:\\Users\\revan wahyu\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "python.terminal.activateEnvironment": true,
+    "latex-workshop.latex.tools": [
+      {
+        "name": "pdflatex",
+        "command": "pdflatex",
+        "args": [
+          "-synctex=1",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "%DOC%"
+        ]
+      },
+      {
+        "name": "latexmk",
+        "command": "latexmk",
+        "args": [
+          "-synctex=1",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-pdf",
+          "-outdir=%OUTDIR%",
+          "%DOC%"
+        ]
+      }
+    ],
+    "latex-workshop.latex.recipes": [
+      {
+        "name": "pdflatex -> pdflatex",
+        "tools": [
+          "pdflatex",
+          "pdflatex"
+        ]
+      },
+      {
+        "name": "latexmk",
+        "tools": [
+          "latexmk"
+        ]
+      }
+    ],
+    "latex-workshop.view.pdf.viewer": "tab",
+    "latex-workshop.latex.autoClean.run": "onBuilt",
+    "files.associations": {
+      "*.gp": "gnuplot"
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-python.python",
+      "james-yu.latex-workshop",
+      "fisheva.gnuplot"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Python: Jalankan Simulasi Lengkap",
+        "type": "shell",
+        "command": "python",
+        "args": ["simulasi_aliran_dua_fase.py"],
+        "options": {
+          "cwd": "${workspaceFolder:1. Python Simulasi}"
+        },
+        "problemMatcher": [],
+        "group": "build"
+      },
+      {
+        "label": "Gnuplot: 1) Generate Data (.dat)",
+        "type": "shell",
+        "command": "python",
+        "args": ["simulate.py"],
+        "options": {
+          "cwd": "${workspaceFolder:2. Gnuplot Simulasi & Grafik}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Gnuplot: 2) Render Semua Grafik (.gp)",
+        "type": "shell",
+        "command": "gnuplot",
+        "args": ["plot_all.gp"],
+        "options": {
+          "cwd": "${workspaceFolder:2. Gnuplot Simulasi & Grafik}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Gnuplot: Jalankan Simulasi + Render Grafik (py + gp)",
+        "dependsOrder": "sequence",
+        "dependsOn": [
+          "Gnuplot: 1) Generate Data (.dat)",
+          "Gnuplot: 2) Render Semua Grafik (.gp)"
+        ],
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "LaTeX: Compile PDF (Pass 1)",
+        "type": "shell",
+        "command": "pdflatex",
+        "args": [
+          "-synctex=1",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "main.tex"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:3. LaTeX Paper}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "LaTeX: Compile PDF (Pass 2)",
+        "type": "shell",
+        "command": "pdflatex",
+        "args": [
+          "-synctex=1",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "main.tex"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:3. LaTeX Paper}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "LaTeX: Compile PDF (pdflatex 2x)",
+        "dependsOrder": "sequence",
+        "dependsOn": [
+          "LaTeX: Compile PDF (Pass 1)",
+          "LaTeX: Compile PDF (Pass 2)"
+        ],
+        "group": "build"
+      },
+      {
+        "label": "Pipeline Lengkap: py + gp + LaTeX PDF",
+        "dependsOrder": "sequence",
+        "dependsOn": [
+          "Gnuplot: Jalankan Simulasi + Render Grafik (py + gp)",
+          "LaTeX: Compile PDF (pdflatex 2x)"
+        ],
+        "group": "build"
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug: simulasi_aliran_dua_fase.py",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder:1. Python Simulasi}/simulasi_aliran_dua_fase.py",
+        "cwd": "${workspaceFolder:1. Python Simulasi}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Debug: simulate.py (Gnuplot Data)",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder:2. Gnuplot Simulasi & Grafik}/simulate.py",
+        "cwd": "${workspaceFolder:2. Gnuplot Simulasi & Grafik}",
+        "console": "integratedTerminal"
+      }
+    ]
+  }
+}

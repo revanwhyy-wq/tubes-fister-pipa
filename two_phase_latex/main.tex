@@ -1,0 +1,582 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{url}
+\usepackage{listings}
+
+\graphicspath{{../two_phase_gnuplot/output/}{figures/}}
+
+% Penyesuaian label bahasa Indonesia pada kelas IEEEtran
+\renewcommand{\abstractname}{Ringkasan}
+\renewcommand{\IEEEkeywordsname}{Index Terms}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\refname}{PUSTAKA}
+\renewcommand{\appendixname}{Lampiran}
+\renewcommand{\lstlistingname}{Kode}
+
+\lstdefinelanguage{Gnuplot}{
+  morekeywords={set,unset,reset,load,plot,splot,with,using,lines,linespoints,points,boxxyerror,pm3d,title,notitle,lc,rgb,lw,pt,ps,dt,axes,for},
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+
+\lstdefinestyle{simcode}{
+  basicstyle=\ttfamily\fontsize{6.4}{7.5}\selectfont,
+  keywordstyle=\bfseries\color{blue!65!black},
+  commentstyle=\itshape\color{green!45!black},
+  stringstyle=\color{orange!65!black},
+  numberstyle=\fontsize{5.5}{6.5}\selectfont\color{gray},
+  numbers=left,
+  numbersep=5pt,
+  xleftmargin=1.4em,
+  framexleftmargin=1.4em,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!2},
+  breaklines=true,
+  breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+  columns=flexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b,
+  abovecaptionskip=5pt,
+  belowcaptionskip=4pt,
+  aboveskip=6pt,
+  belowskip=6pt
+}
+
+\begin{document}
+
+\title{Karakterisasi Profil Penurunan Tekanan dan Pola Aliran Dua Fase (Air-Udara) dalam Pipa Transparan Horizontal Berbasis Sensor Tekanan dan Pengolahan Sinyal Python}
+
+\author{\IEEEauthorblockN{Revan Wahyu Andika\,(2042261043), Alfareza Faiz Pratama$^2$\,(2242061109)}
+\IEEEauthorblockA{Departemen Teknik Instrumentasi, Fakultas Vokasi\\
+Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia}}
+
+\maketitle
+
+\begin{abstract}
+Penelitian ini mengkarakterisasi profil penurunan tekanan dan pola aliran dua fase air--udara pada pipa transparan horizontal (diameter dalam 25~mm, jarak antar tap tekanan 1~m) melalui model semi-empiris dan rantai pengolahan sinyal tekanan diferensial berbasis Python. Penurunan tekanan gesek dihitung dengan korelasi Lockhart--Martinelli/Chisholm, pola aliran ditentukan dengan model transisi Taitel--Dukler, dan keluaran sensor tekanan diferensial dibangkitkan secara sintetis dengan derau, kuantisasi, dan karakter fluktuasi yang diasumsikan untuk tiap pola. Sinyal diproses dengan tapis Butterworth, statistik, dan estimasi spektrum daya Welch, kemudian fiturnya diklasifikasikan dengan pohon keputusan. Simulasi dilakukan untuk 24 kombinasi kecepatan superfisial air 0{,}05--1{,}0~m/s dan udara 0{,}2--20~m/s. Penurunan tekanan berkisar 5{,}8~Pa hingga 7{,}13~kPa; model memetakan 15 kasus intermiten, 4 annular, 3 berlapis halus, dan 2 berlapis bergelombang. Verifikasi menunjukkan kesesuaian dengan limit satu fase, uji sinyal sinus 2~Hz memulihkan frekuensi dengan galat di bawah resolusi spektrum, dan pada data sintetis fitur sinyal membedakan keempat pola dengan akurasi 99{,}2\% (hanya uji kelayakan rantai pengolahan). Analisis sensitivitas menunjukkan diameter pipa paling berpengaruh terhadap penurunan tekanan, diikuti parameter Chisholm. Seluruh hasil merupakan keluaran simulasi berdasarkan korelasi literatur dan parameter asumsi, bukan hasil pengukuran eksperimen langsung.
+\end{abstract}
+
+\begin{IEEEkeywords}
+aliran dua fase, air--udara, penurunan tekanan, pola aliran, sensor tekanan diferensial, pengolahan sinyal, Python.
+\end{IEEEkeywords}
+
+\section{PENDAHULUAN}
+
+\subsection{Latar Belakang}
+Aliran dua fase gas--cair banyak dijumpai pada jaringan pipa proses, pembangkit, sistem pendingin, dan fasilitas pengolahan fluida. Pada pipa horizontal, kedua fase dapat tersusun dalam beberapa pola aliran, misalnya berlapis, intermiten (\textit{plug} dan \textit{slug}), annular, atau gelembung terdispersi. Pola aliran menentukan besar penurunan tekanan, distribusi fraksi cairan, dan beban dinamik pada pipa, sehingga identifikasinya penting untuk perancangan dan pemantauan instalasi~\cite{ref3},~\cite{ref4}.
+
+Penurunan tekanan dua fase umumnya diperkirakan dengan pendekatan faktor pengali dua fase, di antaranya korelasi Lockhart--Martinelli yang kemudian dinyatakan dalam bentuk persamaan oleh Chisholm~\cite{ref1},~\cite{ref2}. Pola aliran dapat ditentukan secara visual pada pipa transparan atau diprediksi dengan peta empiris maupun model mekanistik~\cite{ref3},~\cite{ref4}. Selain itu, fluktuasi tekanan dinding membawa informasi tentang pola aliran, karena pola yang berbeda menghasilkan statistik dan spektrum fluktuasi yang berbeda~\cite{ref6}.
+
+Dari sudut pandang teknik instrumentasi, sensor tekanan diferensial merupakan instrumen yang relatif sederhana dan tidak mengganggu aliran. Sinyalnya dapat diolah dengan tapis digital, estimasi spektrum, dan ekstraksi fitur menggunakan Python~\cite{ref8}. Penelitian ini menyusun dan memverifikasi rantai tersebut secara numerik: model fisika yang memberikan nilai rata-rata penurunan tekanan dan pola aliran, pembangkit sinyal sensor sintetis, dan rantai pengolahan sinyal yang dapat dipakai kembali pada data pengukuran nyata. Hasilnya dilaporkan sebagai keluaran simulasi, bukan sebagai pengukuran pada rangkaian uji fisik.
+
+\subsection{Rumusan Masalah}
+Rumusan masalah dalam penelitian ini adalah:
+\begin{enumerate}
+    \item Bagaimana profil penurunan tekanan aliran air--udara pada pipa transparan horizontal terhadap variasi kecepatan superfisial air dan udara?
+    \item Pola aliran apa yang diprediksi pada rentang kecepatan superfisial yang sama dan bagaimana peta polanya?
+    \item Bagaimana karakter statistik dan spektrum sinyal tekanan diferensial untuk tiap pola, serta seberapa baik rantai pengolahan sinyal dapat memulihkan besaran yang diketahui?
+    \item Parameter model apa yang paling berpengaruh terhadap penurunan tekanan dan terhadap penentuan pola aliran?
+\end{enumerate}
+
+\subsection{Tujuan}
+Penelitian ini bertujuan menyusun model penurunan tekanan dan peta pola aliran dua fase air--udara pada pipa horizontal, membangkitkan dan mengolah sinyal sensor tekanan diferensial untuk tiap pola, memverifikasi model dan rantai pengolahan sinyal, serta menganalisis sensitivitas model terhadap parameter fluida dan geometri.
+
+\subsection{Batasan Masalah}
+Batasan yang digunakan adalah sebagai berikut:
+\begin{enumerate}
+    \item Pipa lurus horizontal berdiameter dalam 25~mm dengan dinding halus; aliran dianggap berkembang penuh dan tanpa pengaruh sisi masuk maupun sambungan.
+    \item Aliran isotermal pada sekitar 25~$^\circ$C; sifat air dan udara dianggap konstan, dan udara dianggap tak termampatkan di sepanjang seksi uji.
+    \item Penurunan tekanan dihitung dari komponen gesek saja; komponen hidrostatik nol karena pipa horizontal, dan percepatan diabaikan.
+    \item Pola aliran ditentukan dengan model Taitel--Dukler untuk pipa horizontal; pola gelembung terdispersi hanya diperiksa, bukan dipetakan secara eksperimen.
+    \item Sinyal sensor dibangkitkan secara sintetis; amplitudo fluktuasi relatif, pita frekuensi tiap pola, derau sensor, dan rentang sensor merupakan nilai asumsi, bukan hasil pengukuran.
+    \item Tidak dilakukan pengujian eksperimen pada rangkaian pipa fisik dalam penelitian ini.
+\end{enumerate}
+
+\section{LANDASAN TEORI}
+
+\subsection{Kecepatan Superfisial dan Rezim Aliran Tiap Fase}
+Kecepatan superfisial fase $k$ ($k = L$ untuk cairan, $k = G$ untuk gas) adalah laju alir volume fase tersebut dibagi luas penampang pipa, $j_k = Q_k / A$. Bilangan Reynolds superfisial didefinisikan
+\begin{equation}
+\mathrm{Re}_k = \frac{\rho_k j_k D}{\mu_k},
+\end{equation}
+dengan $\rho_k$ massa jenis, $\mu_k$ viskositas dinamik, dan $D$ diameter dalam pipa. Pada metode Lockhart--Martinelli, tiap fase dikatakan turbulen ($t$) bila $\mathrm{Re}_k \ge 2000$ dan laminar atau kental ($v$) bila di bawahnya~\cite{ref1}.
+
+\subsection{Penurunan Tekanan: Lockhart--Martinelli/Chisholm}
+Bila fase $k$ mengalir sendirian dengan laju volume yang sama, gradien tekanan geseknya adalah
+\begin{equation}
+\left(\frac{dp}{dz}\right)_k = \frac{2 f_k \rho_k j_k^2}{D},
+\end{equation}
+dengan faktor gesek Fanning $f_k = 16/\mathrm{Re}_k$ untuk aliran laminar dan $f_k = 0{,}046\,\mathrm{Re}_k^{-0{,}2}$ untuk aliran turbulen pada pipa halus. Parameter Martinelli didefinisikan
+\begin{equation}
+X^2 = \frac{(dp/dz)_L}{(dp/dz)_G}.
+\end{equation}
+Chisholm menyatakan faktor pengali dua fase sebagai~\cite{ref2}
+\begin{equation}
+\phi_L^2 = 1 + \frac{C}{X} + \frac{1}{X^2}, \qquad \left(\frac{dp}{dz}\right)_{TP} = \phi_L^2 \left(\frac{dp}{dz}\right)_L,
+\end{equation}
+dengan $C = 20$, $12$, $10$, dan $5$ berturut-turut untuk kombinasi (cairan--gas) turbulen--turbulen ($tt$), laminar--turbulen ($vt$), turbulen--laminar ($tv$), dan laminar--laminar ($vv$). Penurunan tekanan pada seksi uji sepanjang $L$ adalah $\Delta P = (dp/dz)_{TP} L$. Mengingat $\phi_G^2 = X^2 \phi_L^2 = 1 + C X + X^2$, bentuk ini memenuhi limit satu fase: untuk $j_G \to 0$ diperoleh $\phi_L^2 \to 1$ dan untuk $j_L \to 0$ diperoleh $\phi_G^2 \to 1$.
+
+\subsection{Pola Aliran: Model Taitel--Dukler}
+Taitel dan Dukler memulai dari aliran berlapis seimbang, kemudian menilai kestabilan lapisan tersebut~\cite{ref3}. Keseimbangan momentum pada kedua fase dengan gradien tekanan yang sama memberikan
+\begin{equation}
+\frac{\tau_L S_L}{A_L} - \frac{\tau_G S_G}{A_G} - \tau_i S_i \left(\frac{1}{A_L} + \frac{1}{A_G}\right) = 0,
+\end{equation}
+dengan $\tau_k = f_k \rho_k u_k^2 / 2$, $u_L = j_L A / A_L$, $u_G = j_G A / A_G$, dan tegangan antarmuka $\tau_i = f_G \rho_G u_G^2 / 2$ menurut asumsi model tersebut. Luas dan keliling basah ($A_L, A_G, S_L, S_G, S_i$) merupakan fungsi tinggi cairan tak berdimensi $\tilde{h}_L = h_L / D$, sehingga persamaan di atas diselesaikan terhadap $\tilde{h}_L$. Setelah $\tilde{h}_L$ diketahui, pola ditentukan melalui kriteria berikut.
+\begin{enumerate}
+    \item Gelembung terdispersi bila
+    \begin{equation}
+    T^2 \ge \frac{8 \tilde{A}_G}{\tilde{S}_i \tilde{u}_L^2} (\tilde{u}_L \tilde{D}_L)^{-n}, \qquad T^2 = \frac{(dp/dz)_L}{(\rho_L - \rho_G)g},
+    \end{equation}
+    dengan $n = 0{,}2$ untuk cairan turbulen.
+    \item Aliran berlapis tetap stabil bila kriteria Kelvin--Helmholtz tidak terpenuhi, yaitu
+    \begin{equation}
+    F^2 \left[\frac{1}{(1 - \tilde{h}_L)^2} \frac{\tilde{u}_G^2}{\tilde{A}_G} \frac{d\tilde{A}_L}{d\tilde{h}_L}\right] < 1,
+    \end{equation}
+    dengan $F = \sqrt{\rho_G / (\rho_L - \rho_G)}\, j_G / \sqrt{D g}$.
+    \item Pada aliran berlapis, permukaan menjadi bergelombang bila (kriteria Jeffreys, $s = 0{,}01$)
+    \begin{equation}
+    u_G \ge \left[\frac{4 \nu_L (\rho_L - \rho_G) g}{s \rho_G u_L}\right]^{1/2}.
+    \end{equation}
+    \item Bila lapisan tidak stabil, pola adalah intermiten untuk $\tilde{h}_L \ge 0{,}35$ dan annular untuk $\tilde{h}_L < 0{,}35$.
+\end{enumerate}
+Tanda tilde menyatakan besaran yang dinormalkan dengan $D$ dan kecepatan superfisial menurut~\cite{ref3}.
+
+\subsection{Frekuensi Slug dan Pengolahan Sinyal Tekanan}
+Untuk aliran intermiten horizontal, frekuensi \textit{slug} dapat diperkirakan dengan korelasi Gregory--Scott~\cite{ref5}
+\begin{equation}
+f_s = 0{,}0226 \left[\frac{j_L}{g D}\left(\frac{19{,}75}{U} + U\right)\right]^{1{,}2}, \qquad U = j_L + j_G,
+\end{equation}
+dalam satuan SI. Sinyal tekanan diferensial $x[n]$ yang dicuplik pada frekuensi $f_{\mathrm{cup}}$ diolah dengan tapis lolos-rendah Butterworth fase nol, lalu dihitung rata-rata $\bar{x}$, simpangan baku $\sigma$, koefisien variasi $\mathrm{CV} = \sigma / \bar{x}$, \textit{skewness}, dan \textit{kurtosis}. Rapat spektrum daya diestimasi dengan metode Welch~\cite{ref7}, dari mana diturunkan frekuensi puncak $f_{pk}$ pada rentang 0{,}1--20~Hz, rasio puncak terhadap rata-rata spektrum (``\textit{peakiness}''), dan pusat spektrum $f_{\mathrm{cen}} = \sum f P / \sum P$. Karakter spektrum fluktuasi tekanan dinding yang berbeda antarpola telah dipakai untuk mengidentifikasi pola aliran horizontal~\cite{ref6}.
+
+\section{MODEL DAN RANGKAIAN INSTRUMENTASI}
+
+\begin{table}[t]
+\centering
+\caption{PARAMETER DAN VARIASI SIMULASI.}
+\label{tab:param}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c l}
+\hline\hline
+Parameter & Simbol & Nilai & Status \\
+\hline
+Diameter dalam pipa & $D$ & 0{,}025~m & Asumsi \\
+Jarak tap tekanan & $L$ & 1{,}0~m & Asumsi \\
+Massa jenis air & $\rho_L$ & 997~kg/m$^3$ & Tipikal \\
+Massa jenis udara & $\rho_G$ & 1{,}184~kg/m$^3$ & Tipikal \\
+Viskositas air & $\mu_L$ & $8{,}9 \times 10^{-4}$~Pa$\cdot$s & Tipikal \\
+Viskositas udara & $\mu_G$ & $1{,}85 \times 10^{-5}$~Pa$\cdot$s & Tipikal \\
+Kecepatan superfisial air & $j_L$ & 0{,}05; 0{,}15; 0{,}4; 1{,}0~m/s & Variasi \\
+Kecepatan superfisial udara & $j_G$ & 0{,}2; 0{,}5; 1; 3; 8; 20~m/s & Variasi \\
+Batas laminar--turbulen & $\mathrm{Re}_k$ & 2000 & Konvensi \\
+Frekuensi cuplik & $f_{\mathrm{cup}}$ & 200~Hz & Pengaturan \\
+Durasi rekaman & $T$ & 120~s & Pengaturan \\
+Derau sensor (rms) & --- & 0{,}02\% FS & Asumsi \\
+Resolusi ADC & --- & 16~bit & Asumsi \\
+Realisasi per kasus & --- & 20 & Pengaturan \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Latex, font=\scriptsize]
+  % Mixer
+  \node[draw, circle, minimum size=0.65cm, inner sep=1pt] (mix) at (0,0) {mix};
+  \draw[->] (-0.9, 0.55) node[left] {udara} -- (mix.135);
+  \draw[->] (-0.9,-0.55) node[left] {air}   -- (mix.225);
+
+  % Pipa transparan horizontal
+  \draw[thick] (0.32, 0.18) -- (5.1, 0.18);
+  \draw[thick] (0.32,-0.18) -- (5.1,-0.18);
+  \draw (mix.east) -- (0.32,0);
+
+  % Titik tap tekanan
+  \fill (1.45, 0.18) circle (1.3pt);
+  \fill (3.95, 0.18) circle (1.3pt);
+
+  % Dimensi L
+  \draw[<->] (1.45,-0.45) -- node[fill=white, inner sep=1.5pt] {$L$} (3.95,-0.45);
+  \draw[dashed, gray] (1.45,-0.18) -- (1.45,-0.52);
+  \draw[dashed, gray] (3.95,-0.18) -- (3.95,-0.52);
+
+  % Arah aliran
+  \draw[->] (2.2,-0.88) -- node[below=1pt] {arah aliran} (3.4,-0.88);
+
+  % Transmiter dP
+  \node[draw, minimum width=2.0cm, minimum height=0.55cm] (tx) at (2.7, 1.05) {transmiter $\Delta P$};
+  \draw (1.45, 0.18) |- (tx.west);
+  \draw (3.95, 0.18) |- (tx.east);
+
+  % DAQ/ADC dan PC
+  \node[draw, minimum width=1.6cm, minimum height=0.55cm] (daq) at (1.5, 2.15) {DAQ / ADC};
+  \node[draw, minimum width=1.8cm, minimum height=0.55cm] (pc)  at (4.0, 2.15) {PC (Python)};
+  \draw[->] (tx.north) -- (2.7, 1.65) -| (daq.south);
+  \draw[->] (daq.east) -- (pc.west);
+\end{tikzpicture}
+\caption{Skema seksi uji dan rantai pengukuran tekanan diferensial.}
+\label{fig:skema}
+\end{figure}
+
+\subsection{Asumsi dan Parameter}
+Seksi uji dimodelkan sebagai pipa transparan lurus horizontal berdiameter dalam $D = 25$~mm dengan dua tap tekanan berjarak $L = 1$~m ($L/D = 40$). Sifat fluida diambil pada sekitar 25~$^\circ$C dan tekanan atmosfer. Diameter, jarak tap, rentang kecepatan superfisial, serta seluruh parameter sinyal dan sensor merupakan nilai rancangan atau asumsi simulasi dan dinyatakan terpisah pada Tabel~\ref{tab:param}. Karena nilai terbesar $\Delta P$ yang dihasilkan sekitar 7\% tekanan atmosfer, pengabaian kemampumampatan gas dianggap masih dapat diterima untuk analisis ini, dengan catatan bahwa kerapatan gas berubah beberapa persen sepanjang seksi uji pada kasus terbesar.
+
+\subsection{Skema Pengukuran}
+Gambar~\ref{fig:skema} memperlihatkan konfigurasi yang dimodelkan. Air dan udara dicampur di sisi masuk, mengalir sepanjang pipa transparan, dan penurunan tekanan di antara dua tap diukur oleh transmiter tekanan diferensial. Keluaran transmiter dicuplik oleh \textit{data acquisition} (DAQ) dan diolah di komputer dengan Python. Pada rangkaian nyata, pola aliran dapat dicocokkan dengan pengamatan visual melalui dinding pipa yang transparan.
+
+\subsection{Model Sinyal Sintetis}
+Nilai rata-rata sinyal pada tiap kasus sama dengan $\Delta P$ dari model Lockhart--Martinelli/Chisholm. Fluktuasi di sekitar nilai rata-rata dibangkitkan menurut pola aliran yang diprediksi, sebagai berikut:
+\begin{equation}
+x(t) = \Delta P \left[1 + \varepsilon(t)\right] + n_s(t),
+\end{equation}
+dengan $\varepsilon(t)$ derau berpita terbatas berskala amplitudo relatif tertentu untuk pola berlapis dan annular. Untuk pola intermiten, $\varepsilon(t) = \kappa \left(s(t) - \langle s \rangle\right) + \varepsilon_b(t)$, dengan $s(t) \in [0, 1]$ deretan pulsa berfrekuensi rata-rata $f_s$ dari persamaan~(9), selang antar pulsa bervariasi lognormal, dan $\varepsilon_b$ derau latar. Parameter yang dipakai tercantum pada Tabel~\ref{tab:sinyal}. Suku $n_s(t)$ adalah derau sensor Gaussian bersimpangan baku 0{,}02\% skala penuh (FS), diikuti kuantisasi ADC 16~bit. Rentang sensor dipilih otomatis dari \{0{,}5; 2; 10; 20\}~kPa sebagai rentang terkecil yang melebihi $1{,}8\,\Delta P$. Amplitudo fluktuasi dikalikan faktor acak lognormal (sebaran 0{,}5) pada tiap realisasi agar fitur antarpola saling tumpang-tindih sebagian.
+
+\begin{table}[t]
+\centering
+\caption{PARAMETER PEMBANGKIT SINYAL SINTETIS (SELURUHNYA ASUMSI).}
+\label{tab:sinyal}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c l}
+\hline\hline
+Pola & rms/rata-rata & Pita (Hz) & Keterangan \\
+\hline
+SS & 0{,}005 & 0{,}05--20 & derau berpita \\
+SW & 0{,}05 & 0{,}2--4 & derau berpita \\
+A & 0{,}08 & 4--40 & derau berpita \\
+I & 0{,}03 (latar) & 0{,}2--20 & $\kappa = 0{,}6$, siklus kerja 0{,}3, \\
+  &               &          & variasi selang 0{,}35 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\subsection{Domain Keberlakuan Model}
+Korelasi Lockhart--Martinelli/Chisholm bersifat empiris dan tidak mencakup pengaruh tegangan permukaan, kekasaran dinding, maupun efek sisi masuk. Model Taitel--Dukler dikembangkan untuk aliran berkembang penuh pada pipa halus dan memakai pendekatan tegangan antarmuka yang sederhana. Batas pola pada peta bersifat transisi yang landai pada pengamatan nyata, sedangkan model menghasilkan batas tajam. Pola gelembung terdispersi tidak muncul pada rentang $j_L \le 1$~m/s dalam penelitian ini. Seluruh keterbatasan tersebut menjadi batas validasi hasil.
+
+\section{METODE SIMULASI}
+
+\subsection{Rancangan Simulasi}
+Simulasi dilakukan dengan Python (NumPy, SciPy~\cite{ref8}, scikit-learn~\cite{ref9}) menggunakan parameter pada Tabel~\ref{tab:param}. Empat nilai $j_L$ dan enam nilai $j_G$ menghasilkan 24 kasus. Untuk tiap kasus dihitung $\Delta P$, parameter Martinelli $X$, tinggi cairan berlapis seimbang melalui pencarian akar (metode Brent), pola aliran, dan frekuensi \textit{slug} Gregory--Scott. Untuk tiap kasus dibangkitkan 20 rekaman sinyal sintetis sepanjang 120~s sehingga total 480 rekaman. Potongan kode inti simulasi Python dan skrip visualisasi Gnuplot disajikan pada Lampiran~A--D.
+
+\subsection{Rantai Pengolahan Sinyal}
+Tiap rekaman melewati tahap berikut: (i) tapis Butterworth orde empat lolos-rendah 50~Hz fase nol; (ii) perhitungan rata-rata, simpangan baku, CV, \textit{skewness}, dan \textit{kurtosis}; (iii) estimasi spektrum Welch dengan jendela Hann, panjang segmen 4096 sampel (resolusi 0{,}049~Hz), dan tumpang-tindih 50\%; (iv) ekstraksi $f_{pk}$, \textit{peakiness}, dan $f_{\mathrm{cen}}$. Enam fitur (CV, \textit{skewness}, \textit{kurtosis}, $f_{\mathrm{cen}}$, \textit{peakiness}, $f_{pk}$) dimasukkan ke pohon keputusan berkedalaman maksimum 4 dengan pembobotan kelas seimbang.
+
+\subsection{Verifikasi, Konvergensi, dan Sensitivitas}
+Verifikasi model dilakukan melalui empat pemeriksaan: limit satu fase ($j_G \to 0$ dan $j_L \to 0$), identitas $\phi_G^2 = X^2 \phi_L^2$, residu persamaan keseimbangan momentum berlapis pada solusi, serta kemonotonan $\Delta P$ terhadap $j_G$ dan $j_L$. Verifikasi rantai sinyal memakai sinyal sinus 2~Hz dengan rata-rata 1000~Pa dan amplitudo 100~Pa, pemeriksaan kesetaraan Parseval antara variansi dan integral spektrum, serta perbandingan $f_{pk}$ sinyal intermiten terhadap $f_s$ Gregory--Scott. Konvergensi terhadap durasi rekaman diperiksa pada kasus acuan $j_L = 0{,}4$~m/s dan $j_G = 3{,}0$~m/s dengan durasi 5, 10, 20, 40, 80, dan 160~s (60 realisasi tiap durasi).
+
+Klasifikasi dievaluasi dengan validasi silang enam lipatan yang dikelompokkan per kasus, sehingga kasus uji tidak pernah muncul pada data latih, serta dengan validasi silang acak lima lipatan sebagai pembanding. Analisis sensitivitas mengubah koefisien Chisholm $C$, viskositas air $\mu_L$, diameter $D$, dan massa jenis udara $\rho_G$ masing-masing sebesar $\pm 20\%$. Perubahan $\Delta P$ dicatat pada kasus acuan, sedangkan perubahan pola dihitung pada seluruh 24 kasus untuk kedua arah perubahan (48 evaluasi).
+
+\section{HASIL DAN PEMBAHASAN}
+
+\subsection{Verifikasi Numerik}
+Tabel~\ref{tab:verifikasi} merangkum hasil verifikasi. Penyimpangan model terhadap limit satu fase sangat kecil, dan identitas $\phi_G^2 = X^2 \phi_L^2$ terpenuhi sampai batas pembulatan mesin. Residu persamaan keseimbangan momentum berlapis di seluruh kasus tidak lebih dari $1{,}0 \times 10^{-10}$~Pa (dalam satuan tegangan geser), dan $\Delta P$ naik monoton terhadap $j_G$ maupun $j_L$. Pada rantai sinyal, uji sinus memulihkan rata-rata dengan galat $1{,}6 \times 10^{-7}$~Pa, frekuensi puncak 2{,}002~Hz (resolusi 0{,}049~Hz), dan simpangan baku dengan galat 0{,}002\%. Selisih antara variansi sinyal dan integral spektrum Welch sebesar 3{,}6\%, yang masih dalam kisaran galat statistik estimator Welch dengan sekitar sebelas segmen rata-rata. Pada 15 kasus intermiten, $f_{pk}$ sinyal sintetis menyimpang dari $f_s$ Gregory--Scott dengan galat relatif rata-rata 10{,}5\% dan median 8{,}3\%. Penyimpangan ini wajar karena deretan pulsa memiliki selang acak, sedangkan resolusi spektrum 0{,}049~Hz setara 8\% pada $f_s = 0{,}6$~Hz dan 26\% pada $f_s$ terendah di antara kasus intermiten (0{,}18~Hz). Hasil ini menunjukkan konsistensi numerik, bukan validasi eksperimental.
+
+\begin{table}[t]
+\centering
+\caption{RINGKASAN VERIFIKASI.}
+\label{tab:verifikasi}
+\scriptsize
+\begin{tabular}{l c}
+\hline\hline
+Pemeriksaan & Hasil \\
+\hline
+$\phi_L^2 \to 1$ ($j_G \to 0$), galat relatif & $1{,}4 \times 10^{-4}$ \\
+$\phi_G^2 \to 1$ ($j_L \to 0$), galat relatif & $1{,}7 \times 10^{-3}$ \\
+Identitas $\phi_G^2 = X^2 \phi_L^2$ & $1{,}1 \times 10^{-15}$ \\
+Residu keseimbangan momentum (maks.) & $1{,}0 \times 10^{-10}$ \\
+$\Delta P$ monoton terhadap $j_G, j_L$ & Ya \\
+Uji sinus 2~Hz: galat rata-rata & $1{,}6 \times 10^{-7}$~Pa \\
+Uji sinus 2~Hz: $f_{pk}$ & 2{,}002~Hz \\
+Uji sinus 2~Hz: galat simpangan baku & 0{,}002\% \\
+Selisih Parseval (variansi vs.\ spektrum) & 3{,}6\% \\
+Galat $f_{pk}$ vs.\ Gregory--Scott (median) & 8{,}3\% \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{gambar2_penurunan_tekanan.png}
+\caption{Penurunan tekanan dua fase terhadap kecepatan superfisial udara untuk empat kecepatan superfisial air.}
+\label{fig:dp}
+\end{figure}
+
+\subsection{Profil Penurunan Tekanan}
+Gambar~\ref{fig:dp} dan Tabel~\ref{tab:hasil24} menunjukkan bahwa $\Delta P$ naik terhadap $j_G$ maupun $j_L$ pada seluruh kasus dan mencakup rentang 5{,}8~Pa ($j_L = 0{,}05$~m/s, $j_G = 0{,}2$~m/s) hingga 7{,}13~kPa ($j_L = 1{,}0$~m/s, $j_G = 20$~m/s), yaitu lebih dari tiga dekade. Pada $j_G$ rendah kurva hampir mendatar karena suku cairan masih mendominan; misalnya pada $j_L = 0{,}4$~m/s, kenaikan $j_G$ lima kali dari 0{,}2 ke 1{,}0~m/s hanya menaikkan $\Delta P$ sekitar 39\% (dari 133 ke 185~Pa). Pada $j_G$ sedang hingga tinggi kurva mendekati hubungan pangkat; dari $j_G = 3$ ke 20~m/s pada $j_L = 0{,}4$~m/s, $\Delta P$ naik 5{,}1 kali dari 610 ke 3132~Pa, setara eksponen lokal sekitar 0{,}86. Nilai ini sejalan dengan kecenderungan $\Delta P \approx C \sqrt{(dp/dz)_L (dp/dz)_G}\,L$ pada rentang $X$ menengah, yang menurut skala gesek turbulen berorde $j_L^{0{,}9} j_G^{0{,}9}$. Nilai terbesar $\Delta P$ setara 7{,}0\% tekanan atmosfer.
+
+\subsection{Peta Pola Aliran}
+Gambar~\ref{fig:peta} memperlihatkan peta pola hasil model Taitel--Dukler pada parameter Tabel~\ref{tab:param} beserta posisi 24 kasus simulasi. Pola intermiten mendominasi (15 kasus) pada $j_L$ sedang hingga tinggi. Aliran berlapis (3 halus dan 2 bergelombang) hanya muncul pada $j_L = 0{,}05$~m/s dengan $j_G$ rendah sampai sedang, dan pola annular (4 kasus) muncul pada $j_G$ tinggi ketika tinggi cairan seimbang turun di bawah 0{,}35 diameter. Tinggi cairan seimbang pada kasus acuan ($j_L = 0{,}4$; $j_G = 3{,}0$~m/s) adalah $0{,}63 D$. Peta ini menunjukkan urutan transisi yang lazim: dengan menaikkan $j_G$ pada $j_L$ tetap, pola bergeser dari berlapis atau intermiten ke annular. Karena $j_L \le 1{,}0$~m/s, kriteria gelembung terdispersi tidak terpenuhi pada kasus mana pun. Batas pada peta merupakan prediksi model sehingga harus dibandingkan dengan pengamatan visual atau peta empiris lain, misalnya~\cite{ref4}, sebelum dipakai sebagai acuan.
+
+\begin{table*}[t]
+\centering
+\caption{PENURUNAN TEKANAN $\Delta P$ (PA) DAN POLA ALIRAN (SS: BERLAPIS HALUS; SW: BERLAPIS BERGELOMBANG; I: INTERMITEN; A: ANNULAR) UNTUK 24 KASUS SIMULASI. FORMAT SEL: $\Delta P$ / POLA; $j_G$ DALAM M/S.}
+\label{tab:hasil24}
+\scriptsize
+\begin{tabular}{c c c c c c c}
+\hline\hline
+$j_L$ (m/s) & $j_G = 0{,}2$ & $j_G = 0{,}5$ & $j_G = 1{,}0$ & $j_G = 3{,}0$ & $j_G = 8{,}0$ & $j_G = 20{,}0$ \\
+\hline
+0{,}05 & 5{,}8 / SS & 7{,}9 / SS & 10{,}6 / SS & 58{,}1 / SW & 162 / SW & 489 / A \\
+0{,}15 & 32{,}9 / I & 43{,}2 / I & 54{,}9 / I & 234 / I & 569 / A & 1.402 / A \\
+0{,}40 & 133 / I & 157 / I & 185 / I & 610 / I & 1.370 / I & 3.132 / A \\
+1{,}00 & 568 / I & 623 / I & 686 / I & 1.648 / I & 3.337 / I & 7.129 / I \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{gambar3_peta_pola_aliran.png}
+\caption{Peta pola aliran model Taitel--Dukler pada pipa horizontal $D = 25$~mm; titik hitam menandai 24 kasus simulasi.}
+\label{fig:peta}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\linewidth]{gambar4_sinyal_sintetis.png}
+\caption{Contoh sinyal tekanan diferensial sintetis (20~s) untuk empat pola aliran.}
+\label{fig:sinyal}
+\end{figure}
+
+\subsection{Karakter Sinyal Tekanan Diferensial}
+Gambar~\ref{fig:sinyal} membandingkan potongan sinyal sintetis untuk satu kasus tiap pola. Sinyal berlapis halus hampir seluruhnya berupa derau sensor di sekitar nilai rata-rata. Sinyal bergelombang menunjukkan fluktuasi lambat, sinyal intermiten memperlihatkan pulsa tegas antara tingkat rendah (film cair) dan tingkat tinggi (\textit{slug}), dan sinyal annular menunjukkan fluktuasi cepat. Gambar~\ref{fig:psd} menunjukkan bahwa kandungan spektral terpisah menurut pola: spektrum annular berpusat pada pita 4--40~Hz, spektrum bergelombang pada pita di bawah 4~Hz, spektrum intermiten memiliki puncak tegas di sekitar frekuensi \textit{slug}, dan spektrum berlapis halus datar. Karakter ini merupakan hasil konstruksi parameter asumsi pada Tabel~\ref{tab:sinyal}, bukan pengamatan fisik; keduanya diperlihatkan untuk menjelaskan fitur yang diekstraksi rantai pengolahan sinyal.
+
+Rasio simpangan baku fluktuasi sebenarnya terhadap simpangan baku derau sensor (rata-rata semua realisasi) bernilai 0{,}41 untuk pola berlapis halus, 56{,}8 untuk bergelombang, 331 untuk intermiten, dan 101 untuk annular. Pola berlapis halus karenanya dibatasi oleh resolusi dan derau sensor, bukan oleh algoritma.
+
+\subsection{Klasifikasi Pola Berbasis Fitur Sinyal}
+Tabel~\ref{tab:konfusi} memuat matriks konfusi validasi silang yang dikelompokkan per kasus (480 rekaman). Akurasi keseluruhan 99{,}2\% (476 dari 480). Seluruh kesalahan terjadi antara pola berlapis halus dan bergelombang (masing-masing dua rekaman), yang wajar karena fluktuasi berlapis halus tenggelam dalam derau sensor. Dengan validasi silang acak yang membiarkan rekaman kasus yang sama muncul pada data latih dan uji, akurasi 100\%; selisih ini menunjukkan bahwa evaluasi per kasus lebih ketat. Pohon keputusan akhir memakai tiga fitur, yaitu CV, \textit{skewness}, dan \textit{peakiness}.
+
+Angka akurasi ini tidak boleh ditafsirkan sebagai kemampuan mengenali pola pada troli atau pipa nyata. Sinyal dibangkitkan dengan karakter berbeda untuk tiap pola, sehingga akurasi tinggi pada data sintetis hanya menunjukkan bahwa rantai pengolahan sinyal mampu mengekstraksi perbedaan yang sengaja dimasukkan. Pada data nyata, fluktuasi antarpola lebih berimpitan, dan pelatihan harus memakai label hasil pengamatan visual.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{gambar5_psd_welch.png}
+\caption{Rapat spektrum daya Welch ternormalisasi terhadap kuadrat rata-rata untuk keempat kasus pada Gambar~\ref{fig:sinyal}.}
+\label{fig:psd}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{MATRIKS KONFUSI VALIDASI SILANG PER KASUS (REKAMAN).}
+\label{tab:konfusi}
+\scriptsize
+\begin{tabular}{l c c c c c}
+\hline\hline
+Label peta $\backslash$ prediksi & SS & SW & I & A & Recall (\%) \\
+\hline
+SS & 58 & 2 & 0 & 0 & 96{,}7 \\
+SW & 2 & 38 & 0 & 0 & 95{,}0 \\
+I & 0 & 0 & 300 & 0 & 100{,}0 \\
+A & 0 & 0 & 0 & 80 & 100{,}0 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\subsection{Konvergensi terhadap Durasi Rekaman}
+Gambar~\ref{fig:konvergensi} menunjukkan bahwa sebaran taksiran rata-rata $\Delta P$ pada kasus acuan turun dari 0{,}075\% pada rekaman 5~s menjadi 0{,}0023\% pada 160~s, sedangkan sebaran taksiran $f_{pk}$ turun dari 0{,}21~Hz menjadi 0{,}065~Hz dan cenderung jenuh pada resolusi spektrum serta variasi selang \textit{slug}. Bias $f_{pk}$ terhadap $f_s = 0{,}58$~Hz berada pada kisaran $-3{,}5\%$ sampai $+1{,}1\%$. Untuk pola intermiten dengan frekuensi serendah 0{,}18~Hz, rekaman perlu cukup panjang agar memuat banyak siklus \textit{slug}; rekaman 120~s memuat sekitar 22 siklus pada frekuensi tersebut.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{gambar6_konvergensi.png}
+\caption{Konvergensi taksiran rata-rata $\Delta P$ dan $f_{pk}$ terhadap durasi rekaman pada kasus acuan.}
+\label{fig:konvergensi}
+\end{figure}
+
+\subsection{Analisis Sensitivitas}
+Tabel~\ref{tab:sensitivitas} dan Gambar~\ref{fig:sensitivitas} memperlihatkan perubahan $\Delta P$ kasus acuan (610~Pa) saat parameter diubah $\pm 20\%$. Diameter pipa memberikan pengaruh terbesar: pengecilan diameter 20\% menaikkan $\Delta P$ 30{,}7\% dan pembesaran 20\% menurunkannya 19{,}7\%, karena gradien gesek berskala sekitar $D^{-1{,}2}$ pada kecepatan superfisial tetap. Parameter Chisholm $C$ memberi perubahan $\pm 16{,}8\%$. Massa jenis udara memberi perubahan $-7{,}4\%$ sampai $+6{,}5\%$, sedangkan viskositas air hanya sekitar $\pm 2\%$. Dari 48 evaluasi pola, perubahan pola hanya terjadi pada $\rho_G$ (4 kali) dan $\mu_L$ (2 kali); perubahan $C$ tidak memengaruhi pola karena $C$ tidak masuk ke model pola, sedangkan perubahan $D$ sebesar $\pm 20\%$ tidak menggeser satu pun kasus melewati batas pola pada grid ini. Pada praktiknya, diameter dalam pipa dan jarak tap perlu diukur teliti, dan koefisien $C$ merupakan sumber ketidakpastian utama dalam prediksi $\Delta P$ karena nilainya berasal dari korelasi empiris.
+
+\begin{table}[t]
+\centering
+\caption{SENSITIVITAS $\Delta P$ KASUS ACUAN ($j_L = 0{,}4$, $j_G = 3{,}0$~M/S, $\Delta P = 610$~PA).}
+\label{tab:sensitivitas}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c}
+\hline\hline
+Parameter & $\Delta P$ ($-20\%$) & $\Delta P$ ($+20\%$) & Pola berubah \\
+          & (Pa; \%) & (Pa; \%) & (dari 48) \\
+\hline
+$C$ (Chisholm) & 508; $-16{,}8$ & 712; $+16{,}8$ & 0 \\
+$\mu_L$ & 595; $-2{,}5$ & 623; $+2{,}1$ & 2 \\
+$D$ & 797; $+30{,}7$ & 490; $-19{,}7$ & 0 \\
+$\rho_G$ & 565; $-7{,}4$ & 650; $+6{,}5$ & 4 \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{gambar7_sensitivitas.png}
+\caption{Perubahan $\Delta P$ kasus acuan akibat variasi parameter $\pm 20\%$.}
+\label{fig:sensitivitas}
+\end{figure}
+
+\subsection{Pembahasan dan Batas Validasi}
+Hasil simulasi menunjukkan bahwa kecepatan superfisial kedua fase menentukan baik besar penurunan tekanan maupun pola aliran. Kedua keluaran tersebut dapat dikaitkan dalam satu rantai pengukuran: nilai rata-rata sinyal tekanan diferensial memberi $\Delta P$, sedangkan statistik dan spektrum fluktuasinya memberi petunjuk pola. Namun, korelasi Lockhart--Martinelli/Chisholm dan model Taitel--Dukler adalah perkiraan empiris dan mekanistik yang diturunkan untuk kondisi tertentu; nilai $\Delta P$ nyata dapat menyimpang cukup besar, terutama pada pola intermiten dan pada diameter kecil. Amplitudo, pita frekuensi, derau, dan rentang sensor dalam pembangkit sinyal belum ditentukan melalui pengukuran, begitu pula pengaruh dinamika saluran impuls dan transmiter yang dapat meredam fluktuasi frekuensi tinggi. Dengan demikian hasil penelitian ini merupakan analisis numerik terhadap model yang ditetapkan. Validasi memerlukan pengukuran laju alir kedua fase, $\Delta P$ dengan transmiter terkalibrasi, dan pengamatan visual pola aliran.
+
+\section{KAITAN DENGAN INSTRUMENTASI}
+Model simulasi dapat dikembangkan menjadi rangkaian uji untuk mengukur $\Delta P$ dan mengidentifikasi pola secara eksperimental. Beberapa implikasi hasil simulasi bagi pemilihan instrumen adalah sebagai berikut.
+
+\textit{Rentang transmiter $\Delta P$.} Nilai rata-rata $\Delta P$ yang dihasilkan mencakup 5{,}8~Pa sampai 7{,}13~kPa, yaitu rasio sekitar 1240 (3{,}1 dekade). Transmiter tunggal berskala 0--10~kPa dengan galat 0{,}1\% FS memiliki ketidakpastian 10~Pa yang melebihi nilai $\Delta P$ terendah, sehingga satu transmiter tidak mencukupi. Pada simulasi, rentang terpilih secara otomatis menghasilkan 12 kasus pada rentang 0--0{,}5~kPa, 6 kasus pada 0--2~kPa, 5 kasus pada 0--10~kPa, dan 1 kasus pada 0--20~kPa. Hal ini menunjukkan perlunya beberapa transmiter dengan rentang berbeda atau transmiter dengan \textit{turndown} besar. Pada pola intermiten, puncak \textit{slug} menurut model sintetis sekitar 1{,}4 kali nilai rata-rata, yaitu sekitar 10{,}1~kPa untuk kasus terbesar, sehingga ruang ukur (\textit{headroom}) di atas nilai rata-rata harus diperhitungkan.
+
+\textit{Pencuplikan.} Frekuensi \textit{slug} pada kasus intermiten berkisar 0{,}18--4{,}97~Hz, sedangkan pita annular asumsi mencapai 40~Hz. Frekuensi cuplik 200~Hz dengan tapis anti-aliasing sekitar 50~Hz dan durasi rekaman minimal beberapa puluh siklus \textit{slug} dianggap memadai untuk rentang ini. Respons frekuensi transmiter dan saluran impuls harus diperiksa karena dapat meredam komponen cepat, dan udara yang terperangkap pada saluran impuls harus dibuang.
+
+\textit{Besaran pendukung.} Laju alir air (misalnya pengukur aliran elektromagnetik) dan laju alir udara (misalnya \textit{rotameter} atau pengatur aliran massa) diperlukan untuk menetapkan $j_L$ dan $j_G$; suhu dan tekanan absolut diperlukan untuk menghitung sifat fluida. Seluruh sensor perlu dikalibrasi: transmiter $\Delta P$ dengan kalibrator tekanan atau kolom air referensi, dan pengukur aliran dengan metode gravimetri atau volumetrik.
+
+Rangkaian instrumentasi ini masih berupa usulan pengembangan dan belum dibangun atau diuji dalam penelitian ini. Spesifikasi akhir sensor, resolusi, frekuensi cuplik, dan ketidakpastian alat harus ditentukan dan dievaluasi pada tahap pengujian eksperimental.
+
+\section{KESIMPULAN DAN SARAN}
+
+\subsection{Kesimpulan}
+Berdasarkan pemodelan dan simulasi yang dilakukan, dapat disimpulkan bahwa:
+\begin{enumerate}
+    \item Penurunan tekanan dua fase naik terhadap kecepatan superfisial air dan udara, mencakup 5{,}8~Pa sampai 7{,}13~kPa pada rentang yang disimulasikan, dan mendekati hubungan pangkat sekitar 0{,}86 terhadap $j_G$ pada $j_G$ sedang hingga tinggi.
+    \item Model Taitel--Dukler memprediksi 15 kasus intermiten, 4 annular, 3 berlapis halus, dan 2 berlapis bergelombang dari 24 kasus; pola gelembung terdispersi tidak muncul pada $j_L \le 1{,}0$~m/s.
+    \item Rantai pengolahan sinyal memulihkan besaran yang diketahui dengan galat kecil pada uji sinus, dan $f_{pk}$ sinyal intermiten sintetis menyimpang dengan median 8{,}3\% dari frekuensi \textit{slug} Gregory--Scott.
+    \item Fitur sinyal (CV, \textit{skewness}, dan \textit{peakiness}) membedakan keempat pola pada data sintetis dengan akurasi 99{,}2\% pada validasi silang per kasus; angka ini hanya menunjukkan kelayakan rantai pengolahan, bukan kinerja pada data nyata.
+    \item Diameter pipa merupakan parameter yang paling berpengaruh terhadap $\Delta P$ ($+30{,}7\% / -19{,}7\%$ untuk $\mp 20\%$), diikuti koefisien Chisholm $C$ ($\pm 16{,}8\%$).
+    \item Hasil yang diperoleh merupakan hasil simulasi berdasarkan korelasi literatur dan parameter asumsi, sehingga belum dapat dianggap sebagai validasi eksperimen terhadap aliran dua fase nyata.
+\end{enumerate}
+
+\subsection{Saran}
+Penelitian selanjutnya disarankan membangun rangkaian uji dengan pipa transparan, mengukur laju alir air dan udara serta $\Delta P$ dengan transmiter terkalibrasi, dan merekam pola aliran dengan kamera berkecepatan tinggi sebagai label acuan. Data tersebut dapat dipakai untuk membandingkan $\Delta P$ terukur dengan korelasi, memperkirakan ulang parameter $C$, membandingkan batas pola dengan peta Taitel--Dukler dan Mandhane, serta melatih ulang pengklasifikasi pada sinyal nyata. Pengaruh diameter pipa yang lain, kemiringan pipa, dan kemampumampatan gas pada $\Delta P$ besar juga perlu dikaji.
+
+\begin{thebibliography}{9}
+
+\bibitem{ref1}
+R.~W. Lockhart and R.~C. Martinelli, ``Proposed correlation of data for isothermal two-phase, two-component flow in pipes,'' \textit{Chem. Eng. Prog.}, vol.~45, no.~1, pp.~39--48, 1949.
+
+\bibitem{ref2}
+D.~Chisholm, ``A theoretical basis for the Lockhart--Martinelli correlation for two-phase flow,'' \textit{Int. J. Heat Mass Transfer}, vol.~10, no.~12, pp.~1767--1778, 1967.
+
+\bibitem{ref3}
+Y.~Taitel and A.~E. Dukler, ``A model for predicting flow regime transitions in horizontal and near horizontal gas-liquid flow,'' \textit{AIChE J.}, vol.~22, no.~1, pp.~47--55, 1976.
+
+\bibitem{ref4}
+J.~M. Mandhane, G.~A. Gregory, and K.~Aziz, ``A flow pattern map for gas-liquid flow in horizontal pipes,'' \textit{Int. J. Multiphase Flow}, vol.~1, no.~4, pp.~537--553, 1974.
+
+\bibitem{ref5}
+G.~A. Gregory and D.~S. Scott, ``Correlation of liquid slug velocity and frequency in horizontal cocurrent gas-liquid slug flow,'' \textit{AIChE J.}, vol.~15, no.~6, pp.~933--935, 1969.
+
+\bibitem{ref6}
+M.~G. Hubbard and A.~E. Dukler, ``The characterization of flow regimes for horizontal two-phase flow: I. Statistical analysis of wall pressure fluctuations,'' in \textit{Proc. 1966 Heat Transfer and Fluid Mechanics Institute}, Stanford Univ. Press, 1966, pp.~100--121.
+
+\bibitem{ref7}
+P.~D. Welch, ``The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms,'' \textit{IEEE Trans. Audio Electroacoust.}, vol.~AU-15, no.~2, pp.~70--73, 1967.
+
+\bibitem{ref8}
+P.~Virtanen \textit{et al.}, ``SciPy 1.0: Fundamental algorithms for scientific computing in Python,'' \textit{Nature Methods}, vol.~17, pp.~261--272, 2020, doi: 10.1038/s41592-019-0686-2.
+
+\bibitem{ref9}
+F.~Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+
+\end{thebibliography}
+
+\clearpage
+\appendices
+
+\section{Model Fisika Dua Fase (Python)}
+Kode~\ref{lst:fisika_lm} dan Kode~\ref{lst:fisika_td} merupakan bagian inti dari berkas \texttt{simulasi\_aliran\_dua\_fase.py} yang mengimplementasikan korelasi penurunan tekanan Lockhart--Martinelli/Chisholm, penyelesaian tinggi cairan seimbang metode Brent pada model Taitel--Dukler, serta korelasi frekuensi \textit{slug} Gregory--Scott.
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=74,
+  lastline=135,
+  firstnumber=74,
+  caption={Implementasi korelasi Lockhart--Martinelli/Chisholm pada Python.},
+  label={lst:fisika_lm}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=138,
+  lastline=246,
+  firstnumber=138,
+  caption={Implementasi model peta pola Taitel--Dukler dan frekuensi \textit{slug} Gregory--Scott.},
+  label={lst:fisika_td}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\section{Pembangkit Sinyal Sintetis dan Pengolahan Sinyal Welch (Python)}
+Kode~\ref{lst:sinyal} menampilkan pembangkit sinyal tekanan diferensial sintetis $x(t)$ (derau berpita, pulsa \textit{slug} berdistribusi lognormal, derau sensor 0{,}02\% FS, dan kuantisasi ADC 16~bit) serta rantai pengolahan sinyal (tapis Butterworth orde empat 50~Hz fase nol, statistik, dan spektrum Welch).
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=252,
+  lastline=359,
+  firstnumber=252,
+  caption={Pembangkit sinyal sintetis dan ekstraksi fitur spektrum Welch.},
+  label={lst:sinyal}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\section{Klasifikasi, Verifikasi Numerik, dan Analisis Sensitivitas (Python)}
+Kode~\ref{lst:klasifikasi}, Kode~\ref{lst:verifikasi}, dan Kode~\ref{lst:sensitivitas} menunjukkan validasi silang pohon keputusan per kasus (\texttt{GroupKFold}), uji verifikasi limit satu fase/sinus/Parseval, serta evaluasi konvergensi durasi rekaman dan sensitivitas $\pm 20\%$.
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=444,
+  lastline=492,
+  firstnumber=444,
+  caption={Validasi silang klasifikasi pohon keputusan per kasus dan acak.},
+  label={lst:klasifikasi}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=498,
+  lastline=542,
+  firstnumber=498,
+  caption={Verifikasi numerik model fisika, uji sinus 2~Hz, dan Parseval.},
+  label={lst:verifikasi}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\lstinputlisting[
+  language=Python,
+  style=simcode,
+  firstline=548,
+  lastline=602,
+  firstnumber=548,
+  caption={Evaluasi konvergensi durasi rekaman dan analisis sensitivitas $\pm 20\%$.},
+  label={lst:sensitivitas}
+]{../two_phase_python/simulasi_aliran_dua_fase.py}
+
+\section{Ekspor Dataset dan Skrip Grafik Gnuplot}
+Selain plot Matplotlib pada skrip utama, seluruh grafik pada paper ini dirender menggunakan Gnuplot melalui \texttt{simulate.py} dan \texttt{plot\_all.gp}. Kode~\ref{lst:gp_dp} dan Kode~\ref{lst:gp_map} menunjukkan skrip Gnuplot untuk kurva penurunan tekanan (Gambar~\ref{fig:dp}) dan peta pola aliran \texttt{pm3d} (Gambar~\ref{fig:peta}).
+
+\lstinputlisting[
+  language=Gnuplot,
+  style=simcode,
+  firstline=1,
+  lastline=25,
+  firstnumber=1,
+  caption={Skrip Gnuplot \texttt{fig2\_pressure\_drop.gp} untuk Gambar~\ref{fig:dp}.},
+  label={lst:gp_dp}
+]{../two_phase_gnuplot/fig2_pressure_drop.gp}
+
+\lstinputlisting[
+  language=Gnuplot,
+  style=simcode,
+  firstline=1,
+  lastline=36,
+  firstnumber=1,
+  caption={Skrip Gnuplot \texttt{fig3\_flow\_map.gp} untuk Gambar~\ref{fig:peta}.},
+  label={lst:gp_map}
+]{../two_phase_gnuplot/fig3_flow_map.gp}
+
+\end{document}
